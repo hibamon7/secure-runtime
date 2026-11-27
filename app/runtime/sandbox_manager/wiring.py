@@ -40,18 +40,6 @@ CGROUP_BASE = _resolve_cgroup_base()
 
 
 def prepare_cgroup_tree(base: Path | None = None) -> Path | None:
-    """Prépare, au démarrage et en mode natif, la disposition « feuille + parent »
-    requise par la règle cgroup v2 « no internal process » : le processus
-    applicatif passe dans <base>/main, puis les contrôleurs sont activés sur
-    <base>, qui ne contient plus aucun processus et peut donc avoir des enfants
-    limités. C'est la même séquence que docker/entrypoint.sh.
-
-    Prérequis natif : lancer sous un scope délégué, c'est-à-dire
-        systemd-run --user --scope -p Delegate=yes -- uvicorn ...
-    Sans Delegate=yes, le contrôleur cpu n'est pas disponible (constaté sous WSL2).
-
-    Sous Docker (SANDBOX_CGROUP_BASE défini) l'entrypoint l'a déjà fait : no-op.
-    Lève RuntimeError, avec la cause, si la préparation est impossible."""
     global CGROUP_BASE
     if base is None:
         if "SANDBOX_CGROUP_BASE" in os.environ:
@@ -90,52 +78,21 @@ async def _run_sandboxed(receipt: AuthorizationReceipt,operation: str,identifier
     expected_type, expected_action = _OPERATION_TO_RECEIPT.get(operation, (None, None))
 
     # Vérifie que le reçu correspond à l'opération demandée.
-    if (
-        receipt.resource_type != expected_type
-        or receipt.action != expected_action
-    ):
-        audit.warning(
-            "policy_denial",
-            operation=operation,
-            reason="invalid_receipt",
-        )
-        raise PermissionError(
-            "Reçu d'autorisation invalide pour cette opération"
-
-        )
+    if (receipt.resource_type != expected_type or receipt.action != expected_action):
+        audit.warning("policy_denial", operation=operation, reason="invalid_receipt",)
+        raise PermissionError("Reçu d'autorisation invalide pour cette opération")
 
     # Vérifie que la cible correspond à celle autorisée.
     if receipt.identifier != identifier:
-        audit.warning(
-            "policy_denial",
-            operation=operation,
-            reason="unauthorized_target",
-        )
-        raise PermissionError(
-            "Reçu d'autorisation invalide : "
-            "cible différente de celle autorisée"
-        )
+        audit.warning("policy_denial", operation=operation, reason="unauthorized_target")
+        raise PermissionError("Reçu d'autorisation invalide : cible différente de celle autorisée")
 
     # Crée un cgroup dédié à cette opération.
-    cg_path = _setup_cgroup(
-        operation,
-        **_SANDBOX_CONFIG["cgroup_defaults"],
-    )
+    cg_path = _setup_cgroup(operation, **_SANDBOX_CONFIG["cgroup_defaults"])
 
-    request = {
-        "operation": operation,
-        "dangerous_syscalls": _SANDBOX_CONFIG["dangerous_syscalls"],
-        **worker_kwargs,
-    }
+    request = {"operation": operation, "dangerous_syscalls": _SANDBOX_CONFIG["dangerous_syscalls"], **worker_kwargs}
 
-    proc = await asyncio.create_subprocess_exec(
-        sys.executable,
-        SANDBOX_WORKER,
-        json.dumps(request),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        close_fds=True,
-    )
+    proc = await asyncio.create_subprocess_exec(sys.executable, SANDBOX_WORKER, json.dumps(request),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,close_fds=True)
 
     # Ajoute le worker au cgroup.
     if cg_path is not None:
@@ -150,27 +107,13 @@ async def _run_sandboxed(receipt: AuthorizationReceipt,operation: str,identifier
 
     try:
         try:
-            stdout, stderr = await asyncio.wait_for(
-                proc.communicate(),
-                timeout=timeout,
-            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(),timeout=timeout)
 
         except asyncio.TimeoutError:
             proc.kill()
             await proc.communicate()
-
-            audit.warning(
-                "cgroup_exceeded",
-                operation=operation,
-                limit_type="timeout",
-                limit_s=timeout,
-            )
-
-            raise PermissionError(
-                f"Opération {operation} annulée : "
-                f"délai de {timeout}s dépassé"
-            )
-
+            audit.warning("cgroup_exceeded",operation=operation,limit_type="timeout",limit_s=timeout)
+            raise PermissionError(f"Opération {operation} annulée délai de {timeout}s dépassé")
     finally:
         # Nettoyage unique du cgroup.
         _cleanup_cgroup(cg_path)
@@ -180,19 +123,9 @@ async def _run_sandboxed(receipt: AuthorizationReceipt,operation: str,identifier
     # stderr est conservé comme information de diagnostic.
     if stderr_text:
         if proc.returncode == 0:
-            audit.info(
-                "sandbox_stderr",
-                operation=operation,
-                returncode=proc.returncode,
-                stderr=stderr_text,
-            )
+            audit.info("sandbox_stderr",operation=operation,returncode=proc.returncode,stderr=stderr_text)
         else:
-            audit.warning(
-                "sandbox_stderr",
-                operation=operation,
-                returncode=proc.returncode,
-                stderr=stderr_text,
-            )
+            audit.warning("sandbox_stderr",operation=operation,returncode=proc.returncode,stderr=stderr_text)
 
     # Worker terminé correctement.
     if proc.returncode == 0:
@@ -203,34 +136,15 @@ async def _run_sandboxed(receipt: AuthorizationReceipt,operation: str,identifier
         sig = -proc.returncode
 
         if sig == getattr(signal_module, "SIGSYS", 31):
-            audit.warning(
-                "seccomp_violation",
-                operation=operation,
-                signal=sig,
-            )
-            raise PermissionError(
-                f"Appel système bloqué: {operation}"
-            )
+            audit.warning("seccomp_violation",operation=operation,signal=sig)
+            raise PermissionError(f"Appel système bloqué: {operation}")
 
         if sig == getattr(signal_module, "SIGKILL", 9):
-            audit.warning(
-                "cgroup_exceeded",
-                operation=operation,
-                signal=sig,
-                detail="probable OOM kill",
-            )
-            raise PermissionError(
-                f"Limite de ressources dépassée: {operation}"
-            )
+            audit.warning("cgroup_exceeded",operation=operation,signal=sig,detail="probable OOM kill")
+            raise PermissionError(f"Limite de ressources dépassée: {operation}")
 
-        audit.warning(
-            "infra_failure",
-            operation=operation,
-            signal=sig,
-        )
-        raise RuntimeError(
-            f"Sandbox interrompu (signal {sig}): {operation}"
-        )
+        audit.warning("infra_failure",operation=operation,signal=sig)
+        raise RuntimeError(f"Sandbox interrompu (signal {sig}): {operation}")
 
     # Le worker a éventuellement fourni une erreur structurée sur stderr.
     try:

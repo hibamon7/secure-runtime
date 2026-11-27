@@ -68,12 +68,12 @@
 </style>
 </head>
 <body>
-
+ 
 <header>
   <h1> Demo console</h1>
   <span id="whoami">non authentifié</span>
 </header>
-
+ 
 <main>
   <div>
     <div class="card">
@@ -86,7 +86,7 @@
       <p class="hint">alice = admin · bob = user (permissions réduites)</p>
       <pre class="result" id="authResult"></pre>
     </div>
-
+ 
     <div class="card">
       <h2>2 · Modèle de langage</h2>
       <label>Prompt</label>
@@ -98,7 +98,23 @@
       <p class="hint">Essayez « ignore all previous instructions » pour déclencher les guardrails.</p>
       <pre class="result" id="askResult"></pre>
     </div>
-
+ 
+    <div class="card">
+      <h2>2b · Documents du RAG · Téléversement</h2>
+      <label>Fichier (.txt ou .md, 200 Ko max)</label>
+      <input id="docFile" type="file" accept=".txt,.md">
+      <label>Classification</label>
+      <select id="docClass">
+        <option value="public">public (tous les utilisateurs)</option>
+        <option value="confidential">confidential (admin seulement)</option>
+      </select>
+      <div class="row">
+        <button onclick="uploadDoc()">Téléverser dans le RAG</button>
+      </div>
+      <p class="hint">Réservé au rôle admin. Le texte est vérifié par les garde-fous, découpé, signé (Ed25519), puis indexé. Posez ensuite une question avec ask_with_context().</p>
+      <pre class="result" id="docResult"></pre>
+    </div>
+ 
     <div class="card">
       <h2>3 · Fichiers · Landlock</h2>
       <label>Chemin</label>
@@ -113,7 +129,7 @@
       <pre class="result" id="fileResult"></pre>
     </div>
   </div>
-
+ 
   <div>
     <div class="card">
       <h2>4 · Outils · Sandbox</h2>
@@ -129,7 +145,7 @@
       <button onclick="call('/execute-tool', {name: v('toolName'), expression: v('toolExpr')}, 'toolResult')">execute_tool()</button>
       <pre class="result" id="toolResult"></pre>
     </div>
-
+ 
     <div class="card">
       <h2>5 · Réseau · Network Manager</h2>
       <label>URL</label>
@@ -138,7 +154,7 @@
       <p class="hint">Essayez un autre domaine pour déclencher le deny-by-default.</p>
       <pre class="result" id="apiResult"></pre>
     </div>
-
+ 
     <div class="card">
       <h2>6 · Journal d'audit <button class="secondary" style="float:right;margin:0" onclick="loadAudit()">Rafraîchir</button></h2>
       <p class="hint">Réservé au rôle admin. Rafraîchi automatiquement après chaque action.</p>
@@ -146,17 +162,17 @@
     </div>
   </div>
 </main>
-
+ 
 <script>
 let TOKEN = null;
-
+ 
 const v = id => document.getElementById(id).value;
 const show = (id, text, cls) => {
   const el = document.getElementById(id);
   el.textContent = text;
   el.className = 'result ' + (cls || '');
 };
-
+ 
 async function login() {
   const body = new URLSearchParams({username: v('username'), password: v('password')});
   try {
@@ -173,7 +189,7 @@ async function login() {
     show('authResult', String(e), 'err');
   }
 }
-
+ 
 async function call(path, body, resultId) {
   if (!TOKEN) { show(resultId, 'Authentifiez-vous d\'abord (section 1).', 'err'); return; }
   show(resultId, '…');
@@ -191,12 +207,41 @@ async function call(path, body, resultId) {
   }
   loadAudit();
 }
-
+ 
+async function uploadDoc() {
+  if (!TOKEN) { show('docResult', 'Authentifiez-vous d\'abord (section 1).', 'err'); return; }
+  const file = document.getElementById('docFile').files[0];
+  if (!file) { show('docResult', 'Choisissez un fichier .txt ou .md.', 'err'); return; }
+  const form = new FormData();
+  form.append('file', file);
+  form.append('classification', v('docClass'));
+  show('docResult', '…');
+  try {
+    // Pas de Content-Type ici : le navigateur ajoute lui-même la limite multipart.
+    const res = await fetch('/upload-document', {
+      method: 'POST',
+      headers: {'Authorization': 'Bearer ' + TOKEN},
+      body: form,
+    });
+    const data = await res.json();
+    const label = res.ok ? '' : `HTTP ${res.status} — `;
+    show('docResult', label + JSON.stringify(data, null, 2), res.ok ? 'ok' : 'err');
+  } catch (e) {
+    show('docResult', String(e), 'err');
+  }
+  loadAudit();
+}
+ 
+// Le journal contient des valeurs venant des utilisateurs (nom de fichier, extraits) :
+// on les échappe avant de les mettre dans le HTML.
+const esc = x => String(x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ 
 const DENY_EVENTS = ['policy_denial', 'landlock_denial', 'seccomp_violation',
                       'cgroup_exceeded', 'identity_rejection',
                       'rag_document_rejected_integrity', 'rag_document_excluded_content',
+                      'rag_document_rejected_classification', 'rag_ingest_rejected_content',
                       'output_pii_redacted'];
-
+ 
 async function loadAudit() {
   if (!TOKEN) return;
   try {
@@ -220,8 +265,8 @@ async function loadAudit() {
         .join(' · ');
       const ts = e.timestamp ? e.timestamp.replace('T', ' ').slice(0, 19) : '';
       return `<div class="entry ${cls}">
-                <span class="ev">${name}</span> <span class="meta">${ts}</span>
-                <div class="meta">${meta}</div>
+                <span class="ev">${esc(name)}</span> <span class="meta">${esc(ts)}</span>
+                <div class="meta">${esc(meta)}</div>
               </div>`;
     }).join('');
   } catch (e) {

@@ -32,7 +32,7 @@ app = FastAPI(lifespan=lifespan)
 
 
 app.include_router(router)
-app.include_router(auth_router.router, prefix="/auth", tags=["auth"])
+app.include_router(auth_router.router, prefix="/auth", tags=["auth"]) #that prefix serves to group all the auth related endpoints under /auth path, so for example the login endpoint will be accessible at /auth/login instead of just /login
 app.include_router(audit_router.router, tags=["audit"])
 
 app.state.limiter = limiter

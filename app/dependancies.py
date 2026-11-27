@@ -13,7 +13,7 @@ def get_runtime() -> Runtime:
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login") #sert à extraire le token d'accès de l'en-tête Authorization de la requête HTTP. Il est utilisé pour sécuriser les routes qui nécessitent une authentification.
 
 
-def get_current_user(token: str = Depends(oauth2_scheme)) -> TokenPayload:
+def get_current_user(token: str = Depends(oauth2_scheme)) -> TokenPayload: #cette fonction 
     try:
         data = decode_token(token)
     except ValueError:

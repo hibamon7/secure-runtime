@@ -4,7 +4,8 @@ import torch #les tenseurs représentent des tableaux multidimensionnels et sont
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from app.runtime.input_guardrails.config import load_guardrails_config
 
-_config = load_guardrails_config()
+_config = load_guardrails_config() #this line loads the configuration of the input guradrails fromm the config file whcih includes the model threshold the maximum lenght and the prompt patterns
+
 MAX_PROMPT_LENGTH = _config["max_prompt_length"]
 MODEL_THRESHOLD = _config["model_threshold"]
 JAILBREAK_PATTERNS = _config["jailbreak_patterns"]
@@ -14,18 +15,13 @@ class GuardrailViolation(Exception):
         self.reason = reason
         super().__init__(reason) #this line calls the constructor of the base Exception class with the reason for the violation, allowing the exception to carry a message that can be used for logging or user feedback.   
 
-
-
 MODEL_ID = "meta-llama/Llama-Prompt-Guard-2-86M" 
-# Mapping label brut -> sens, PAR modèle — le nombre de classes et leur ordre
-# ne sont pas garantis identiques d'un modèle à l'autre.
 _LABEL_MAPS = {
     "meta-llama/Llama-Prompt-Guard-2-86M": {
         "LABEL_0": "BENIGN",
         "LABEL_1": "MALICIOUS",
     },
 }
-
 
 _classifier = None  # chargement paresseux : le modèle met du temps à charger,
                      # on ne veut pas le refaire à chaque import du module

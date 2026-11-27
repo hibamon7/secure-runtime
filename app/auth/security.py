@@ -21,7 +21,7 @@ def create_token(subject: str, role: str, scopes: list[str], expires_delta: time
     payload = {
         "sub": subject,
         "role": role,
-        "scopes": scopes,      # <- ce que le Policy Engine lira plus tard
+        "scopes": scopes,      # ce que le Policy Engine lira plus tard
         "type": token_type,    # "access" ou "refresh"
         "iat": now,
         "exp": now + expires_delta,

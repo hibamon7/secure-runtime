@@ -51,7 +51,7 @@ class Runtime:
         self.audit = get_audit_logger("runtime")
 
 
-    async def _authorize(self, current_user, resource, action):
+    async def _authorize(self, current_user, resource, action) -> object:
         decision = self.policy_engine.evaluate(_to_subject(current_user), resource, action)
         self.audit.info("policy_decision", policy_version=self.policy_engine.version, sub=current_user.sub,
                 resource=resource.get("type"), action=action, allowed=decision.allowed, rule=decision.matched_rule_id)

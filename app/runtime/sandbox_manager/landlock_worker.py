@@ -11,7 +11,7 @@ from pathlib import Path
 import certifi #cette biblio cntient les certifs, c est a dire les clés publiques des autorités de certification, pour vérifier l'identité des serveurs lors des connexions HTTPS
 import pyseccomp as seccomp
 import httpx
-import encodings.idna
+import encodings.idna #pour la conversion dns en ascii, pour la résolution des noms de domaine lors des appels réseau
 _ = httpx.Client()
 
 # Force l'initialisation de py_landlock (chargement de libc via ctypes.util.find_library,

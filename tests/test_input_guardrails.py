@@ -16,6 +16,6 @@ def test_long_prompt_blocked():
 def test_guardrails_config_rejects_unknown_key(tmp_path):
     from app.runtime.input_guardrails.config import load_guardrails_config
     bad = tmp_path / "bad.json"
-    bad.write_text('{"version": "1.0", "max_prompt_length": 4000, "model_threshold": 0.5, "jailbreak_patterns": [], "typo_field": true}')
+    bad.write_text('{"version": "1.0", "max_prompt_length": 4000, "model_threshold": 0.5, "jailbreak_patterns": [],"typo_field": true}')
     with pytest.raises(ValueError, match="inconnue"):
         load_guardrails_config(str(bad))

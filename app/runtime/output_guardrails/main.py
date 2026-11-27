@@ -39,7 +39,7 @@ def detect_pii(text: str) -> list[dict]: #si le texte contient un des pii
     return findings
 
 
-def redact_pii(text: str) -> tuple[str, list[dict]]: #score d'accord avec les doc rag
+def redact_pii(text: str) -> tuple[str, list[dict]]: #score d'accord avec les doc rag, cad par exemple 
     findings = detect_pii(text)
     redacted = text
     for f in sorted(findings, key=lambda x: x["span"][0], reverse=True):

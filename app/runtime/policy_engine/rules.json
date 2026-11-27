@@ -4,12 +4,12 @@
     {
       "id": "allow-read-user-uploads", "resource": "file", "action": "read",
       "path_prefix": "/data/user_uploads/", "effect": "allow",
-      "conditions": {"role": ["user", "admin"], "required_scopes": ["file:read"], "max_file_size_mb": 20}
+      "conditions": {"role": ["user", "admin"], "required_scopes": ["file:read"]}
     },
     {
       "id": "allow-write-user-uploads", "resource": "file", "action": "write",
       "path_prefix": "/data/user_uploads/", "effect": "allow",
-      "conditions": {"role": ["user", "admin"], "required_scopes": ["file:write"]}
+      "conditions": {"role": ["user", "admin"], "required_scopes": ["file:write"], "max_file_size_mb": 20}
     },
     {
       "id": "deny-write-system-files", "resource": "file", "action": "write",
