@@ -121,10 +121,7 @@ docker compose up --build
 
 > **Contrainte de prototype.** Le conteneur est lancé avec `privileged: true`, faute d'avoir trouvé mieux pour obtenir la délégation de cgroups dans notre environnement (Docker Desktop sur WSL2). C'est acceptable pour valider l'architecture, pas pour un déploiement exposé.
 
-Une fois lancé :
-
-- console de démonstration : <http://localhost:8000/> (exerce chaque méthode du Runtime et affiche le journal d'audit en direct) ;
-- documentation OpenAPI : <http://localhost:8000/docs>.
+une fois lancee, essayer de consulter une console de demo en local avec uvicorn.
 
 ## API
 
